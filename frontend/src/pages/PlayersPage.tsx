@@ -83,9 +83,7 @@ export default function PlayersPage() {
           {players.map(p => (
             <Link key={p.id} className="player-card" to={`/players/${p.id}`}>
               <div className="p-name">{p.name}</div>
-              <div className="p-id">
-                {p.personal_best != null ? `PB: ${p.personal_best}` : 'No plays yet'}
-              </div>
+              <div className="p-id">#{p.id}</div>
             </Link>
           ))}
         </div>

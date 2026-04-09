@@ -41,7 +41,7 @@ export default function PlayerPage() {
     <div className="page">
       <Link to="/" className="back-link">← All players</Link>
       <h1>{player.name}</h1>
-      <p className="subtitle">Player #{player.id} · joined {new Date(player.created_at).toLocaleDateString()}</p>
+      <p className="subtitle">Player #{player.id} · joined {new Date(player.created_at).toLocaleDateString()}{player.personal_best != null ? ` · PB: ${player.personal_best}` : ''}</p>
 
       <div className="tabs">
         <button

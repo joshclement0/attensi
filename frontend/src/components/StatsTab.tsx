@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { api, WeeklySummaryRow, ImpactReportRow, ApiError } from '../api';
+import { api, WeeklySummaryRow, ImpactReportRow, WeeklyImpactRow, ApiError } from '../api';
 
 interface Props {
   playerId: number;
@@ -19,10 +19,13 @@ export default function StatsTab({ playerId, playerName }: Props) {
   const [sortBy, setSortBy]             = useState<'score' | 'duration'>('score');
   const [weekly, setWeekly]             = useState<WeeklySummaryRow[]>([]);
   const [impact, setImpact]             = useState<ImpactReportRow[]>([]);
+  const [weeklyImpact, setWeeklyImpact] = useState<WeeklyImpactRow[]>([]);
   const [loadingW, setLoadingW]         = useState(true);
   const [loadingI, setLoadingI]         = useState(true);
+  const [loadingWI, setLoadingWI]       = useState(true);
   const [errorW, setErrorW]             = useState('');
   const [errorI, setErrorI]             = useState('');
+  const [errorWI, setErrorWI]           = useState('');
 
   const weekDate = getWeekDate(weekOffset);
 
@@ -50,12 +53,27 @@ export default function StatsTab({ playerId, playerName }: Props) {
       .finally(() => setLoadingI(false));
   }, []);
 
+  const loadWeeklyImpact = useCallback(() => {
+    setLoadingWI(true);
+    setErrorWI('');
+    api.reports.weeklyImpactReport(weekDate)
+      .then(setWeeklyImpact)
+      .catch(err => {
+        if (err instanceof ApiError) setErrorWI(`API ${err.status}`);
+        else setErrorWI('Failed to load weekly impact report');
+      })
+      .finally(() => setLoadingWI(false));
+  }, [weekDate]);
+
   useEffect(() => { loadWeekly(); }, [loadWeekly]);
   useEffect(() => { loadImpact(); }, [loadImpact]);
+  useEffect(() => { loadWeeklyImpact(); }, [loadWeeklyImpact]);
 
-  const playerWeekRow = weekly.find(r => r.id === playerId);
-  const playerImpact  = impact.find(r => r.id === playerId);
-  const playerRank    = impact.findIndex(r => r.id === playerId) + 1;
+  const playerWeekRow    = weekly.find(r => r.id === playerId);
+  const playerImpact     = impact.find(r => r.id === playerId);
+  const playerRank       = impact.findIndex(r => r.id === playerId) + 1;
+  const playerWeekImpact = weeklyImpact.find(r => r.id === playerId);
+  const playerWeekRank   = weeklyImpact.findIndex(r => r.id === playerId) + 1;
 
   const weekLabel = weekOffset === 0
     ? 'This week'
@@ -97,6 +115,22 @@ export default function StatsTab({ playerId, playerName }: Props) {
           </div>
           <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>
             {loadingI ? '—' : playerRank > 0 ? `#${playerRank}` : 'N/A'}
+          </div>
+        </div>
+        <div className="card" style={{ flex: 1 }}>
+          <div className="muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
+            Weekly impact
+          </div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>
+            {loadingWI ? '—' : playerWeekImpact ? playerWeekImpact.weekly_impact.toLocaleString() : 'N/A'}
+          </div>
+        </div>
+        <div className="card" style={{ flex: 1 }}>
+          <div className="muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
+            Weekly impact rank
+          </div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>
+            {loadingWI ? '—' : playerWeekRank > 0 ? `#${playerWeekRank}` : 'N/A'}
           </div>
         </div>
       </div>
@@ -145,6 +179,50 @@ export default function StatsTab({ playerId, playerName }: Props) {
                   </td>
                   <td>{row.total_score.toLocaleString()}</td>
                   <td>{row.total_duration.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* ── Weekly Impact Report ─────────────────────────────────── */}
+      <div className="card" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--gap)', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <h2 style={{ margin: 0 }}>Weekly impact — {weekLabel}</h2>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <button className="btn btn-ghost" style={{ padding: '0.35rem 0.75rem' }} onClick={() => setWeekOffset(w => w - 1)}>← Prev</button>
+            <button className="btn btn-ghost" style={{ padding: '0.35rem 0.75rem' }} onClick={() => setWeekOffset(0)}>Now</button>
+            <button className="btn btn-ghost" style={{ padding: '0.35rem 0.75rem' }} onClick={() => setWeekOffset(w => w + 1)} disabled={weekOffset >= 0}>Next →</button>
+            <button className="btn btn-ghost" style={{ padding: '0.35rem 0.75rem' }} onClick={loadWeeklyImpact}>↻</button>
+          </div>
+        </div>
+        <p className="muted" style={{ marginBottom: '1rem', fontSize: '0.82rem' }}>
+          Weekly impact = last score − first score within the week. Can be negative. Sorted descending.
+        </p>
+        {errorWI && <div className="alert alert-error">{errorWI}</div>}
+        {loadingWI ? (
+          <div className="center"><span className="spinner" /></div>
+        ) : weeklyImpact.length === 0 ? (
+          <p className="muted">No playthroughs recorded for this week.</p>
+        ) : (
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Player</th>
+                <th>Weekly impact</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeklyImpact.map((row, i) => (
+                <tr key={row.id} style={row.id === playerId ? { background: 'rgba(124,106,247,0.08)' } : undefined}>
+                  <td><span className="muted">#{i + 1}</span></td>
+                  <td>
+                    {row.name}
+                    {row.id === playerId && <span className="badge" style={{ marginLeft: '0.5rem' }}>you</span>}
+                  </td>
+                  <td style={{ fontWeight: row.id === playerId ? 700 : undefined }}>{row.weekly_impact.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

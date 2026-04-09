@@ -51,6 +51,12 @@ export interface ImpactReportRow {
   impact: number;
 }
 
+export interface WeeklyImpactRow {
+  id: number;
+  name: string;
+  weekly_impact: number;
+}
+
 // ---------- Players ---------------------------------------------------------
 
 export const api = {
@@ -95,6 +101,12 @@ export const api = {
     },
     impactReport(): Promise<ImpactReportRow[]> {
       return request<ImpactReportRow[]>('/impact_report');
+    },
+    weeklyImpactReport(week?: string): Promise<WeeklyImpactRow[]> {
+      const params = new URLSearchParams();
+      if (week) params.set('week', week);
+      const qs = params.toString() ? `?${params}` : '';
+      return request<WeeklyImpactRow[]>(`/weekly_impact_report${qs}`);
     },
   },
 };
