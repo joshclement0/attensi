@@ -65,6 +65,7 @@ P99 latency exceeds 1 s. Degrades linearly beyond that.
 **Fixes:**
 - Add a `score` index: `add_index :playthroughs, [:player_id, :score]`
 - Or materialise the result in a **read model / cache** (see §4.2)
+- Implement pagination
 
 ---
 
@@ -93,6 +94,7 @@ of concurrent hits (e.g. a leaderboard refresh loop) generates N identical full-
 **Fix:** Add `Cache-Control: public, max-age=60` to read-only report endpoints using
 a Rack middleware or a reverse proxy (Nginx/Caddy) in front of Puma. Add a Rails
 rate limiter (Rails 7.2 ships `ActionController::RateLimiting`) for write endpoints.
+Can I add this for specific endpoints
 
 ---
 

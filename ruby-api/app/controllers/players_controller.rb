@@ -9,7 +9,7 @@ class PlayersController < ApplicationController
   def show
     player = Player.find(params[:id])
     render json: player
-  rescue ActiveRecord::RecordNotFound
+  rescue ActiveRecord::RecordNotFound, ActiveRecord::StatementInvalid
     render json: { error: 'Player not found' }, status: :not_found
   end
 

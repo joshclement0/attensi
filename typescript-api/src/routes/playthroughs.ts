@@ -1,11 +1,12 @@
 import { Router, Request, Response } from 'express';
 import { Player, ValidationError } from '../models/player';
 import { Playthrough } from '../models/playthrough';
+import { asyncHandler } from '../lib/asyncHandler';
 
 const router = Router({ mergeParams: true });
 
 // GET /players/:playerId/playthroughs
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const playerId = parseInt(req.params.playerId, 10);
   if (isNaN(playerId)) { res.status(400).json({ error: 'Invalid player id' }); return; }
 
@@ -14,10 +15,10 @@ router.get('/', async (req: Request, res: Response) => {
 
   const playthroughs = await Playthrough.forPlayer(playerId);
   res.json(playthroughs);
-});
+}));
 
 // POST /players/:playerId/playthroughs
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', asyncHandler(async (req: Request, res: Response) => {
   const playerId = parseInt(req.params.playerId, 10);
   if (isNaN(playerId)) { res.status(400).json({ error: 'Invalid player id' }); return; }
 
@@ -45,6 +46,6 @@ router.post('/', async (req: Request, res: Response) => {
       throw err;
     }
   }
-});
+}));
 
 export default router;

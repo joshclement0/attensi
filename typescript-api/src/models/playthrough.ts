@@ -1,6 +1,8 @@
+import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../lib/dataSource';
+import { PlayerEntity } from '../entities/PlayerEntity';
 import { PlaythroughEntity } from '../entities/PlaythroughEntity';
-import { Player, ValidationError } from './player';
+import { ValidationError } from './player';
 
 // Maximum clock-skew tolerance for client-provided started_at (ms).
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
@@ -97,36 +99,67 @@ export class Playthrough {
     const errors = Playthrough.validate(data);
     if (errors.length > 0) throw new ValidationError(errors);
 
-    const previousScore        = await Playthrough.previousScoreFor(playerId);
-    const bestEverImprovement  = previousScore !== null
-      ? await Playthrough.bestImprovementFor(playerId)
-      : null;
+    return AppDataSource.transaction('SERIALIZABLE', async (em: EntityManager) => {
+      // Read previous score inside the transaction for consistency
+      const prevRows = await em.query(
+        `SELECT score FROM playthroughs WHERE player_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [playerId]
+      );
+      const previousScore: number | null = prevRows[0] ? parseInt(prevRows[0].score, 10) : null;
 
-    const repo   = AppDataSource.getRepository(PlaythroughEntity);
-    const entity = repo.create({
-      playerId,
-      startedAt: new Date(data.startedAt as string),
-      score:     data.score     as number,
-      timeSpent: data.timeSpent as number,
-    });
-    const saved      = await repo.save(entity);
-    const playthrough = new Playthrough(saved);
-
-    await Player.updatePersonalBest(playerId, playthrough.getScore());
-
-    let newPersonalBest: boolean;
-    let personalBestImprovement: number | undefined;
-    if (previousScore === null) {
-      newPersonalBest = true;
-    } else {
-      const currentImprovement = playthrough.getScore() - previousScore;
-      newPersonalBest          = currentImprovement > (bestEverImprovement ?? 0);
-      if (newPersonalBest) {
-        personalBestImprovement = currentImprovement;
+      // Read best-ever improvement inside the transaction
+      let bestEverImprovement: number | null = null;
+      if (previousScore !== null) {
+        const impRows = await em.query(
+          `SELECT MAX(score - prev_score) AS best_improvement
+           FROM (
+             SELECT score, LAG(score) OVER (ORDER BY created_at ASC) AS prev_score
+             FROM playthroughs
+             WHERE player_id = $1
+           ) pairs
+           WHERE prev_score IS NOT NULL`,
+          [playerId]
+        );
+        const val = impRows[0]?.best_improvement;
+        bestEverImprovement = val !== null && val !== undefined ? parseInt(val, 10) : null;
       }
-    }
 
-    return { playthrough, newPersonalBest, personalBestImprovement: personalBestImprovement ?? null };
+      // Insert the new playthrough
+      const repo   = em.getRepository(PlaythroughEntity);
+      const entity = repo.create({
+        playerId,
+        startedAt: new Date(data.startedAt as string),
+        score:     data.score     as number,
+        timeSpent: data.timeSpent as number,
+      });
+      const saved      = await repo.save(entity);
+      const playthrough = new Playthrough(saved);
+
+      // Atomic conditional personal_best update
+      await em.createQueryBuilder()
+        .update(PlayerEntity)
+        .set({ personalBest: data.score as number })
+        .where('id = :id AND (personal_best IS NULL OR personal_best < :score)', {
+          id: playerId,
+          score: data.score as number,
+        })
+        .execute();
+
+      // Compute new_personal_best flag
+      let newPersonalBest: boolean;
+      let personalBestImprovement: number | undefined;
+      if (previousScore === null) {
+        newPersonalBest = true;
+      } else {
+        const currentImprovement = playthrough.getScore() - previousScore;
+        newPersonalBest          = currentImprovement > (bestEverImprovement ?? 0);
+        if (newPersonalBest) {
+          personalBestImprovement = currentImprovement;
+        }
+      }
+
+      return { playthrough, newPersonalBest, personalBestImprovement: personalBestImprovement ?? null };
+    });
   }
 
   private static async previousScoreFor(playerId: number): Promise<number | null> {
