@@ -1,0 +1,23 @@
+# Local environment — use .env.example as the template
+.env
+frontend/.env
+
+# Ruby logs and runtime artefacts
+ruby-api/log/*.log
+ruby-api/tmp/pids/*.pid
+ruby-api/tmp/cache/
+ruby-api/tmp/sockets/
+
+# Node / frontend build outputs
+node_modules/
+frontend/node_modules/
+typescript-api/node_modules/
+dist/
+frontend/dist/
+
+# TypeScript build output
+typescript-api/dist/
+
+# OS artefacts
+.DS_Store
+Thumbs.db
