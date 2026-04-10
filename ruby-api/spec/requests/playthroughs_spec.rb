@@ -3,7 +3,7 @@ require 'rails_helper'
 RSpec.describe 'Playthroughs API', type: :request do
   let!(:player) { create(:player) }
   let(:valid_params) do
-    { playthrough: { started_at: 1.hour.ago.iso8601, score: 500, time_spent: 120 } }
+    { started_at: 1.hour.ago.iso8601, score: 500, time_spent: 120 }
   end
 
   describe 'GET /players/:player_id/playthroughs' do
@@ -58,62 +58,62 @@ RSpec.describe 'Playthroughs API', type: :request do
 
     it 'returns 422 when score is negative' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, score: -1, time_spent: 60 } },
+           params: { started_at: 1.hour.ago.iso8601, score: -1, time_spent: 60 },
            as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'returns 422 when time_spent is negative' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, score: 100, time_spent: -5 } },
+           params: { started_at: 1.hour.ago.iso8601, score: 100, time_spent: -5 },
            as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'returns 422 when started_at is more than 5 minutes in the future' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.from_now.iso8601, score: 100, time_spent: 60 } },
+           params: { started_at: 1.hour.from_now.iso8601, score: 100, time_spent: 60 },
            as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'returns 422 when started_at is missing' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { score: 100, time_spent: 60 } }, as: :json
+           params: { score: 100, time_spent: 60 }, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'accepts a score of 0 and returns 201' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, score: 0, time_spent: 60 } },
+           params: { started_at: 1.hour.ago.iso8601, score: 0, time_spent: 60 },
            as: :json
       expect(response).to have_http_status(:created)
     end
 
     it 'accepts a time_spent of 0 and returns 201' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, score: 100, time_spent: 0 } },
+           params: { started_at: 1.hour.ago.iso8601, score: 100, time_spent: 0 },
            as: :json
       expect(response).to have_http_status(:created)
     end
 
     it 'returns 422 when score is missing' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, time_spent: 60 } },
+           params: { started_at: 1.hour.ago.iso8601, time_spent: 60 },
            as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it 'returns 422 when time_spent is missing' do
       post "/players/#{player.id}/playthroughs",
-           params: { playthrough: { started_at: 1.hour.ago.iso8601, score: 100 } },
+           params: { started_at: 1.hour.ago.iso8601, score: 100 },
            as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'returns 400 when the playthrough key is missing entirely' do
+    it 'returns 422 when all params are missing' do
       post "/players/#{player.id}/playthroughs", params: {}, as: :json
-      expect(response).to have_http_status(:bad_request)
+      expect(response).to have_http_status(:unprocessable_entity)
     end
 
     context 'new_personal_best flag' do
@@ -127,7 +127,7 @@ RSpec.describe 'Playthroughs API', type: :request do
       it 'is true when the first improvement is positive (no prior best to beat)' do
         create(:playthrough, player: player, score: 400)
         post "/players/#{player.id}/playthroughs",
-             params: { playthrough: { started_at: 1.hour.ago.iso8601, score: 500, time_spent: 60 } },
+             params: { started_at: 1.hour.ago.iso8601, score: 500, time_spent: 60 },
              as: :json
         body = JSON.parse(response.body)
         expect(body['new_personal_best']).to be true
@@ -157,7 +157,7 @@ RSpec.describe 'Playthroughs API', type: :request do
         pt1.update_columns(created_at: 2.hours.ago)
         pt2.update_columns(created_at: 1.hour.ago)
         post "/players/#{player.id}/playthroughs",
-             params: { playthrough: { started_at: 30.minutes.ago.iso8601, score: 500, time_spent: 60 } },
+             params: { started_at: 30.minutes.ago.iso8601, score: 500, time_spent: 60 },
              as: :json
         body = JSON.parse(response.body)
         expect(body['new_personal_best']).to be true
@@ -173,7 +173,7 @@ RSpec.describe 'Playthroughs API', type: :request do
         pt2.update_columns(created_at: 2.hours.ago)
         pt3.update_columns(created_at: 1.hour.ago)
         post "/players/#{player.id}/playthroughs",
-             params: { playthrough: { started_at: 30.minutes.ago.iso8601, score: 600, time_spent: 60 } },
+             params: { started_at: 30.minutes.ago.iso8601, score: 600, time_spent: 60 },
              as: :json
         body = JSON.parse(response.body)
         expect(body['new_personal_best']).to be false
@@ -186,7 +186,7 @@ RSpec.describe 'Playthroughs API', type: :request do
         pt2 = create(:playthrough, player: player, score: 300)
         pt1.update_columns(created_at: 2.minutes.ago)
         post "/players/#{player.id}/playthroughs",
-             params: { playthrough: { started_at: 1.minute.ago.iso8601, score: 500, time_spent: 60 } },
+             params: { started_at: 1.minute.ago.iso8601, score: 500, time_spent: 60 },
              as: :json
         body = JSON.parse(response.body)
         expect(body['new_personal_best']).to be true

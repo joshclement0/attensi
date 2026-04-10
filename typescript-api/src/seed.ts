@@ -61,6 +61,13 @@ async function main(): Promise<void> {
         [playerId, startedAt, score, timeSpent]
       );
     }
+
+    await AppDataSource.query(
+      `UPDATE players
+       SET personal_best = (SELECT MAX(score) FROM playthroughs WHERE player_id = $1)
+       WHERE id = $1`,
+      [playerId]
+    );
   }
 
   console.log('Done! Seeded 15 players with 20 playthroughs each.');

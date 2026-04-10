@@ -7,11 +7,13 @@ A RESTful JSON API for tracking player progress and game playthroughs.
 | Service          | Description                                       | Port |
 |------------------|---------------------------------------------------|------|
 | `ruby-api`       | Ruby on Rails 7.2 API (primary backend)           | 3001 |
-| `typescript-api` | TypeScript/Express API with TypeORM               | 3002 |
+| `typescript-api` | TypeScript/Express API with TypeORM               | 3001 |
 | `frontend`       | React (Vite) SPA                                  | 5173 |
 | `db`             | PostgreSQL 16 database                            | 5432 |
 
-Both APIs share the same PostgreSQL database. Schema is managed via Rails migrations; the TypeScript API runs with TypeORM `synchronize: false`.
+> Both APIs are exposed on host port `3001`. Only one runs at a time (selected via `COMPOSE_PROFILES`), so there is no port conflict.
+
+Both APIs share the same PostgreSQL database. Each API manages schema via its own migration files — Rails uses `ActiveRecord::Migration` and the TypeScript API uses TypeORM migrations. The migration files have matching timestamps and use `CREATE TABLE IF NOT EXISTS`, so whichever API starts first creates the tables and the other skips them safely. TypeORM runs with `synchronize: false` to prevent automatic schema changes outside of migrations.
 
 ## Prerequisites
 
@@ -19,44 +21,31 @@ Both APIs share the same PostgreSQL database. Schema is managed via Rails migrat
 
 ## Quick Start
 
-1. Copy the environment file:
+1. Start all services:
    ```bash
-   cp .env.example .env
+   COMPOSE_PROFILES=ruby docker compose up --build
+   ```
+   > To use the TypeScript API instead, set `COMPOSE_PROFILES=typescript`.
+
+2. Verify the backend is healthy:
+   ```bash
+   curl http://localhost:3001/health
    ```
 
-2. Start all services:
-   ```bash
-   docker compose up --build
-   ```
-
-3. Verify the backends are healthy:
-   ```bash
-   curl http://localhost:3001/health   # Ruby API
-   curl http://localhost:3002/health   # TypeScript API
-   ```
-
-4. Open the frontend at **http://localhost:5173**
+3. Open the frontend at **http://localhost:5173**
 
 ---
 
 ## Switching Between Backends
 
-The frontend reads `API_URL` from the root `.env` to determine which backend to connect to.
-
-```env
-# .env
-
-# Use the Ruby API (default)
-API_URL=http://localhost:3001
-
-# Use the TypeScript API instead
-API_URL=http://localhost:3002
-```
-
-After changing the value, restart the frontend:
+Set `COMPOSE_PROFILES` to choose which backend to run. Both APIs are exposed on host port `3001`, so the frontend always connects to the same URL regardless of which is active.
 
 ```bash
-docker compose restart frontend
+# Ruby API (default)
+COMPOSE_PROFILES=ruby docker compose up --build
+
+# TypeScript API
+COMPOSE_PROFILES=typescript docker compose up --build
 ```
 
 ---
@@ -65,32 +54,36 @@ docker compose restart frontend
 
 ```bash
 # Database + Ruby API only
-docker compose up db ruby-api
+COMPOSE_PROFILES=ruby docker compose up db ruby-api
 
 # Database + TypeScript API only
-docker compose up db typescript-api
+COMPOSE_PROFILES=typescript docker compose up db typescript-api
 
-# Everything
-docker compose up
+# Everything (both APIs)
+COMPOSE_PROFILES=ruby,typescript docker compose up
 ```
 
 ---
 
 ## Database Setup
 
-Run the Rails migrations to create the schema (only needed once, or after a `docker volume rm`):
+Both APIs run their migrations automatically on startup. If you need to run them manually:
 
 ```bash
+# Rails
 docker compose exec ruby-api bundle exec rails db:create db:migrate
+
+# TypeScript
+docker compose exec typescript-api node_modules/.bin/tsx src/migrate.ts
 ```
 
-The TypeScript API shares the same database and tables — no separate migration step is needed.
+Both sets of migrations are idempotent — whichever runs first creates the tables; the other skips them.
 
 ---
 
 ## API Endpoints
 
-Both APIs expose identical endpoints. The only difference is the request body shape for POST requests: the Ruby API uses Rails-style nested params (e.g. `{"player": {...}}`), while the TypeScript API uses flat params (e.g. `{"name": "Alice"}`).
+Both APIs expose identical endpoints with identical request body shapes.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -100,21 +93,14 @@ Both APIs expose identical endpoints. The only difference is the request body sh
 | `POST` | `/players` | Create a player |
 | `GET` | `/players/:id/playthroughs` | List all playthroughs for a player |
 | `POST` | `/players/:id/playthroughs` | Record a checkpoint (returns personal best feedback) |
-| `GET` | `/weekly_summary?week=YYYY-MM-DD` | Weekly score/duration totals |
+| `GET` | `/weekly_summary?week=YYYY-MM-DD&sort=score\|duration` | Weekly score/duration totals (default sort: `score`) |
 | `GET` | `/impact_report` | Best−first score improvement per player |
+| `GET` | `/weekly_impact_report?week=YYYY-MM-DD` | Score improvement scoped to a single week |
 
-### Example: create a player (Ruby API)
+### Example: create a player
 
 ```bash
 curl -X POST http://localhost:3001/players \
-  -H 'Content-Type: application/json' \
-  -d '{"player": {"name": "Alice"}}'
-```
-
-### Example: create a player (TypeScript API)
-
-```bash
-curl -X POST http://localhost:3002/players \
   -H 'Content-Type: application/json' \
   -d '{"name": "Alice"}'
 ```
@@ -122,13 +108,7 @@ curl -X POST http://localhost:3002/players \
 ### Example: record a checkpoint
 
 ```bash
-# Ruby API
 curl -X POST http://localhost:3001/players/1/playthroughs \
-  -H 'Content-Type: application/json' \
-  -d '{"playthrough": {"started_at": "2026-04-09T10:00:00Z", "score": 850, "time_spent": 300}}'
-
-# TypeScript API
-curl -X POST http://localhost:3002/players/1/playthroughs \
   -H 'Content-Type: application/json' \
   -d '{"started_at": "2026-04-09T10:00:00Z", "score": 850, "time_spent": 300}'
 ```
@@ -152,12 +132,6 @@ The player's `personal_best` field is updated automatically on each playthrough 
 ---
 
 ## Environment Variables
-
-### Root `.env`
-
-| Variable  | Default                   | Description                              |
-|-----------|---------------------------|------------------------------------------|
-| `API_URL` | `http://localhost:3001`   | Which backend the frontend points to     |
 
 ### Ruby API (`ruby-api/`)
 
@@ -187,7 +161,7 @@ The player's `personal_best` field is updated automatically on each playthrough 
 ```
 .
 ├── docker-compose.yml
-├── .env                   # Local overrides (git-ignored)
+├── .env                   # Local credentials (git-ignored)
 ├── .env.example           # Template — copy to .env to get started
 ├── ruby-api/              # Rails API
 ├── typescript-api/        # Express/TypeScript API

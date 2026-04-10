@@ -9,6 +9,7 @@ RUN apt-get update -qq && apt-get install -y \
 WORKDIR /app
 
 COPY Gemfile ./
+COPY bin/ bin/
 RUN bundle install && find bin -type f -exec sed -i 's/\r$//' {} \; && chmod +x bin/*
 
 COPY . .

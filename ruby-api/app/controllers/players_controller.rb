@@ -26,6 +26,6 @@ class PlayersController < ApplicationController
   private
 
   def player_params
-    params.require(:player).permit(:name)
+    params.permit(:name)
   end
 end

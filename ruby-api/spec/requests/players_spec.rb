@@ -51,7 +51,7 @@ RSpec.describe 'Players API', type: :request do
 
   describe 'POST /players' do
     it 'creates a player and returns 201' do
-      post '/players', params: { player: { name: 'Charlie' } }, as: :json
+      post '/players', params: { name: 'Charlie' }, as: :json
       expect(response).to have_http_status(:created)
       body = JSON.parse(response.body)
       expect(body['name']).to eq('Charlie')
@@ -60,24 +60,24 @@ RSpec.describe 'Players API', type: :request do
 
     it 'persists the player to the database' do
       expect {
-        post '/players', params: { player: { name: 'Dave' } }, as: :json
+        post '/players', params: { name: 'Dave' }, as: :json
       }.to change(Player, :count).by(1)
     end
 
     it 'returns 422 when name is blank' do
-      post '/players', params: { player: { name: '' } }, as: :json
+      post '/players', params: { name: '' }, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
       expect(JSON.parse(response.body)['errors']).to be_present
     end
 
     it 'returns 422 when name exceeds 255 characters' do
-      post '/players', params: { player: { name: 'x' * 256 } }, as: :json
+      post '/players', params: { name: 'x' * 256 }, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'returns 422 when the player key is missing entirely' do
+    it 'returns 422 when name is missing' do
       post '/players', params: {}, as: :json
-      expect(response).to have_http_status(:bad_request)
+      expect(response).to have_http_status(:unprocessable_entity)
     end
   end
 end

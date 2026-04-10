@@ -65,7 +65,7 @@ class PlaythroughsController < ApplicationController
   end
 
   def playthrough_params
-    params.require(:playthrough).permit(:started_at, :score, :time_spent)
+    params.permit(:started_at, :score, :time_spent)
   end
 
   def best_improvement_for(player)

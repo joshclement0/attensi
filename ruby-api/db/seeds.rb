@@ -41,6 +41,8 @@ if Player.count.zero?
         updated_at: started_at
       )
     end
+
+    player.update_column(:personal_best, player.playthroughs.maximum(:score))
   end
 
   puts "Done! Seeded #{Player.count} players with #{Playthrough.count} playthroughs."
